@@ -1,0 +1,242 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidEmailHash(hash) {
+      return hash is string && hash.size() == 64 && hash.matches('^[0-9a-f]{64}$');
+    }
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+    function isValidMemberUids(uids) {
+      return uids is list &&
+             uids.size() >= 1 &&
+             uids.size() <= 2 &&
+             uids[0] is string &&
+             uids[0].size() >= 1 &&
+             uids[0].size() <= 128 &&
+             (uids.size() == 1 || (uids[1] is string && uids[1].size() >= 1 && uids[1].size() <= 128));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+             isValidEmailHash(data.emailHash) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.publicKeyB64 is string && data.publicKeyB64.size() >= 40 && data.publicKeyB64.size() <= 512 &&
+             data.safetyFingerprint is string && data.safetyFingerprint.size() >= 8 && data.safetyFingerprint.size() <= 120 &&
+             data.notificationsEnabled is bool &&
+             data.autoSyncContacts is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDirectoryEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidEmailHash(data.emailHash) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.publicKeyB64 is string && data.publicKeyB64.size() >= 40 && data.publicKeyB64.size() <= 512 &&
+             data.safetyFingerprint is string && data.safetyFingerprint.size() >= 8 && data.safetyFingerprint.size() <= 120 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSyncedContact(data) {
+      return data.contactUid is string && data.contactUid.size() >= 1 && data.contactUid.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 254)) &&
+             isValidEmailHash(data.emailHash) &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.publicKeyB64 is string && data.publicKeyB64.size() >= 40 && data.publicKeyB64.size() <= 512 &&
+             data.safetyFingerprint is string && data.safetyFingerprint.size() >= 8 && data.safetyFingerprint.size() <= 120 &&
+             data.source in ['DEVICE_SYNC', 'MANUAL', 'INCOMING'] &&
+             data.verified is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidConversation(data) {
+      return isValidMemberUids(data.memberUids) &&
+             data.memberNames is map && data.memberNames.size() == data.memberUids.size() &&
+             data.memberNames[data.memberUids[0]] is string && data.memberNames[data.memberUids[0]].size() <= 80 &&
+             (data.memberUids.size() == 1 || (data.memberNames[data.memberUids[1]] is string && data.memberNames[data.memberUids[1]].size() <= 80)) &&
+             data.memberPublicKeys is map && data.memberPublicKeys.size() == data.memberUids.size() &&
+             data.memberPublicKeys[data.memberUids[0]] is string && data.memberPublicKeys[data.memberUids[0]].size() <= 512 &&
+             (data.memberUids.size() == 1 || (data.memberPublicKeys[data.memberUids[1]] is string && data.memberPublicKeys[data.memberUids[1]].size() <= 512)) &&
+             data.memberFingerprints is map && data.memberFingerprints.size() == data.memberUids.size() &&
+             data.memberFingerprints[data.memberUids[0]] is string && data.memberFingerprints[data.memberUids[0]].size() <= 120 &&
+             (data.memberUids.size() == 1 || (data.memberFingerprints[data.memberUids[1]] is string && data.memberFingerprints[data.memberUids[1]].size() <= 120)) &&
+             (!('memberPhotos' in data) || data.memberPhotos == null || (data.memberPhotos is map && data.memberPhotos.size() <= 2)) &&
+             data.selfVault is bool &&
+             data.lastSenderUid is string && data.lastSenderUid.size() <= 128 &&
+             data.lastCiphertextB64 is string && data.lastCiphertextB64.size() <= 4096 &&
+             data.lastIvB64 is string && data.lastIvB64.size() <= 64 &&
+             data.lastMessageType in ['TEXT', 'VOICE', 'NONE'] &&
+             data.lastVoiceDurationMs is int && data.lastVoiceDurationMs >= 0 && data.lastVoiceDurationMs <= 120000 &&
+             data.lastMessageAt is timestamp && data.lastMessageAt <= request.time &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data) {
+      return data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.type in ['TEXT', 'VOICE'] &&
+             data.ciphertextB64 is string && data.ciphertextB64.size() >= 1 && data.ciphertextB64.size() <= 600000 &&
+             data.ivB64 is string && data.ivB64.size() >= 12 && data.ivB64.size() <= 64 &&
+             data.encryptionScheme == 'ECDH-P256-AES256-GCM' &&
+             data.voiceDurationMs is int && data.voiceDurationMs >= 0 && data.voiceDurationMs <= 120000 &&
+             (!('voiceMime' in data) || data.voiceMime == null || (data.voiceMime is string && data.voiceMime.size() <= 64)) &&
+             (!('waveform' in data) || data.waveform == null || (data.waveform is list && data.waveform.size() <= 48 && (data.waveform.size() == 0 || data.waveform[0] is int))) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- 1. Private User Profile ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'email', 'emailHash', 'displayName', 'publicKeyB64', 'safetyFingerprint', 'notificationsEnabled', 'autoSyncContacts', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'emailHash', 'displayName', 'photoUrl', 'publicKeyB64', 'safetyFingerprint', 'notificationsEnabled', 'autoSyncContacts', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().emailHash == existing().emailHash &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'publicKeyB64', 'safetyFingerprint', 'notificationsEnabled', 'autoSyncContacts', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // --- 2. Owner-Private Synced Contacts ---
+      match /contacts/{contactUid} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(contactUid) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(contactUid) &&
+                         request.auth.uid == userId &&
+                         incoming().contactUid == contactUid &&
+                         incoming().keys().hasAll(['contactUid', 'displayName', 'emailHash', 'publicKeyB64', 'safetyFingerprint', 'source', 'verified', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['contactUid', 'displayName', 'email', 'emailHash', 'photoUrl', 'publicKeyB64', 'safetyFingerprint', 'source', 'verified', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidSyncedContact(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(contactUid) &&
+                         request.auth.uid == userId &&
+                         isValidSyncedContact(incoming()) &&
+                         incoming().contactUid == existing().contactUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'publicKeyB64', 'safetyFingerprint', 'source', 'verified', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(contactUid) && request.auth.uid == userId;
+      }
+    }
+
+    // --- 3. Privacy-Preserving Email Hash Directory (NO listing/scraping) ---
+    match /directory/{emailHash} {
+      allow get: if isSignedIn() && isValidEmailHash(emailHash);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidEmailHash(emailHash) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().emailHash == emailHash &&
+                       incoming().keys().hasAll(['userId', 'emailHash', 'displayName', 'publicKeyB64', 'safetyFingerprint', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'emailHash', 'displayName', 'photoUrl', 'publicKeyB64', 'safetyFingerprint', 'updatedAt']) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidDirectoryEntry(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidEmailHash(emailHash) &&
+                       isValidDirectoryEntry(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().emailHash == existing().emailHash &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'publicKeyB64', 'safetyFingerprint', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidEmailHash(emailHash) && existing().userId == request.auth.uid;
+    }
+
+    // --- 4. Encrypted Conversations ---
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll(['memberUids', 'memberNames', 'memberPublicKeys', 'memberFingerprints', 'selfVault', 'lastSenderUid', 'lastCiphertextB64', 'lastIvB64', 'lastMessageType', 'lastVoiceDurationMs', 'lastMessageAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['memberUids', 'memberNames', 'memberPublicKeys', 'memberFingerprints', 'memberPhotos', 'selfVault', 'lastSenderUid', 'lastCiphertextB64', 'lastIvB64', 'lastMessageType', 'lastVoiceDurationMs', 'lastMessageAt', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidTimestamp(incoming().lastMessageAt) &&
+                       isValidConversation(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       request.auth.uid in existing().memberUids &&
+                       isValidConversation(incoming()) &&
+                       incoming().memberUids == existing().memberUids &&
+                       incoming().selfVault == existing().selfVault &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['memberNames', 'memberPublicKeys', 'memberFingerprints', 'memberPhotos', 'lastSenderUid', 'lastCiphertextB64', 'lastIvB64', 'lastMessageType', 'lastVoiceDurationMs', 'lastMessageAt', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(conversationId) && request.auth.uid in existing().memberUids;
+
+      // --- 5. Immutable E2E Encrypted Messages (Denormalized memberUids for fast rule eval) ---
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(conversationId) && isValidId(messageId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming()) &&
+                         incoming().senderUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll(['senderUid', 'memberUids', 'type', 'ciphertextB64', 'ivB64', 'encryptionScheme', 'voiceDurationMs', 'createdAt']) &&
+                         incoming().keys().hasOnly(['senderUid', 'memberUids', 'type', 'ciphertextB64', 'ivB64', 'encryptionScheme', 'voiceDurationMs', 'voiceMime', 'waveform', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+                         incoming().memberUids == get(/databases/$(database)/documents/conversations/$(conversationId)).data.memberUids;
+
+        // Messages are immutable encrypted envelopes
+        allow update: if false;
+
+        allow delete: if isSignedIn() &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         request.auth.uid in existing().memberUids &&
+                         existing().senderUid == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Cipher",
+  "description": "End-to-end encrypted messenger with Google email sign-in, automatic contact sync, notifications, and voice messaging.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

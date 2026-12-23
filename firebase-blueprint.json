@@ -1,0 +1,342 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile and device preferences stored strictly under /users/{userId}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified Google email address (private to owner)."
+        },
+        "emailHash": {
+          "type": "string",
+          "description": "SHA-256 lowercase hex digest of normalized lowercase email."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name shown in chats."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional Google profile photo URL."
+        },
+        "publicKeyB64": {
+          "type": "string",
+          "description": "Base64-encoded X.509 ECDH P-256 public key."
+        },
+        "safetyFingerprint": {
+          "type": "string",
+          "description": "Formatted SHA-256 fingerprint of the user's public key."
+        },
+        "notificationsEnabled": {
+          "type": "boolean",
+          "description": "Whether incoming message system notifications are enabled."
+        },
+        "autoSyncContacts": {
+          "type": "boolean",
+          "description": "Whether automatic contact discovery sync is enabled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "email",
+        "emailHash",
+        "displayName",
+        "publicKeyB64",
+        "safetyFingerprint",
+        "notificationsEnabled",
+        "autoSyncContacts",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DirectoryEntry": {
+      "title": "DirectoryEntry",
+      "description": "Zero-enumeration contact lookup entry keyed by SHA-256 email hash so clients cannot list or scrape user emails.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "emailHash": {
+          "type": "string",
+          "description": "SHA-256 lowercase hex digest matching document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown when matched via contact sync."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional profile avatar URL."
+        },
+        "publicKeyB64": {
+          "type": "string",
+          "description": "Base64-encoded X.509 ECDH P-256 public key for E2E session derivation."
+        },
+        "safetyFingerprint": {
+          "type": "string",
+          "description": "Formatted public key fingerprint for safety number verification."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "emailHash",
+        "displayName",
+        "publicKeyB64",
+        "safetyFingerprint",
+        "updatedAt"
+      ]
+    },
+    "SyncedContact": {
+      "title": "SyncedContact",
+      "description": "User's private synced or manually added Cipher contact.",
+      "type": "object",
+      "properties": {
+        "contactUid": {
+          "type": "string",
+          "description": "Matched Cipher user's Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Contact display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional matched email address private to owner."
+        },
+        "emailHash": {
+          "type": "string",
+          "description": "SHA-256 lowercase hex digest of email."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional avatar URL."
+        },
+        "publicKeyB64": {
+          "type": "string",
+          "description": "Peer ECDH P-256 public key."
+        },
+        "safetyFingerprint": {
+          "type": "string",
+          "description": "Peer formatted key fingerprint."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["DEVICE_SYNC", "MANUAL", "INCOMING"],
+          "description": "How this contact was discovered."
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "Whether the owner verified the peer's safety number."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "contactUid",
+        "displayName",
+        "emailHash",
+        "publicKeyB64",
+        "safetyFingerprint",
+        "source",
+        "verified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "One-to-one or self-vault encrypted conversation metadata with member-isolated access.",
+      "type": "object",
+      "properties": {
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded array of 1 (self vault) or 2 member UIDs."
+        },
+        "memberNames": {
+          "type": "object",
+          "description": "Map of UID to display name."
+        },
+        "memberPublicKeys": {
+          "type": "object",
+          "description": "Map of UID to ECDH P-256 public key Base64."
+        },
+        "memberFingerprints": {
+          "type": "object",
+          "description": "Map of UID to formatted safety fingerprint."
+        },
+        "memberPhotos": {
+          "type": "object",
+          "description": "Optional map of UID to photo URL."
+        },
+        "selfVault": {
+          "type": "boolean",
+          "description": "True for the user's personal encrypted notes conversation."
+        },
+        "lastSenderUid": {
+          "type": "string",
+          "description": "UID of the sender of the latest message."
+        },
+        "lastCiphertextB64": {
+          "type": "string",
+          "description": "Encrypted preview ciphertext (AES-256-GCM Base64)."
+        },
+        "lastIvB64": {
+          "type": "string",
+          "description": "Base64 IV for the encrypted preview."
+        },
+        "lastMessageType": {
+          "type": "string",
+          "enum": ["TEXT", "VOICE", "NONE"],
+          "description": "Type of latest message."
+        },
+        "lastVoiceDurationMs": {
+          "type": "integer",
+          "description": "Duration in milliseconds if latest message is a voice note."
+        },
+        "lastMessageAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "memberUids",
+        "memberNames",
+        "memberPublicKeys",
+        "memberFingerprints",
+        "isSelfVault",
+        "lastSenderUid",
+        "lastCiphertextB64",
+        "lastIvB64",
+        "lastMessageType",
+        "lastVoiceDurationMs",
+        "lastMessageAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EncryptedMessage": {
+      "title": "EncryptedMessage",
+      "description": "Immutable end-to-end encrypted text or voice message envelope stored under a conversation.",
+      "type": "object",
+      "properties": {
+        "senderUid": {
+          "type": "string",
+          "description": "UID of the author (must equal request.auth.uid)."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized member UIDs (1 or 2) matching parent conversation for zero-lookup access control."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["TEXT", "VOICE"],
+          "description": "Message payload type."
+        },
+        "ciphertextB64": {
+          "type": "string",
+          "description": "AES-256-GCM encrypted payload bytes encoded as Base64."
+        },
+        "ivB64": {
+          "type": "string",
+          "description": "Random 12-byte GCM IV encoded as Base64."
+        },
+        "encryptionScheme": {
+          "type": "string",
+          "enum": ["ECDH-P256-AES256-GCM"],
+          "description": "Cryptographic protocol identifier."
+        },
+        "voiceDurationMs": {
+          "type": "integer",
+          "description": "Voice note duration in milliseconds (0 for text)."
+        },
+        "voiceMime": {
+          "type": "string",
+          "description": "Optional audio MIME type (e.g. audio/mp4)."
+        },
+        "waveform": {
+          "type": "array",
+          "description": "Optional bounded amplitude samples (up to 48 ints 0..100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "senderUid",
+        "memberUids",
+        "type",
+        "ciphertextB64",
+        "ivB64",
+        "encryptionScheme",
+        "voiceDurationMs",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile, public key metadata, and settings."
+    },
+    "/users/{userId}/contacts/{contactUid}": {
+      "schema": { "$ref": "#/entities/SyncedContact" },
+      "description": "Owner-private synced and manually added encrypted contacts."
+    },
+    "/directory/{emailHash}": {
+      "schema": { "$ref": "#/entities/DirectoryEntry" },
+      "description": "Non-listable SHA-256 email-hash lookup index for automatic contact matching."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Encrypted conversation metadata accessible only to member UIDs."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/EncryptedMessage" },
+      "description": "Immutable E2E encrypted text and voice messages accessible only to member UIDs."
+    }
+  }
+}
